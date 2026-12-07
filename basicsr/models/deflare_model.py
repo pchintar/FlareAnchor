@@ -112,7 +112,21 @@ class DeflareModel(SRModel):
         loss_dict["l_vgg_base"] = l_vgg_base
         loss_dict["l_vgg_flare"] = l_vgg_flare
 
+        v7 = self.opt["network_g"]["type"] == "FlareAnchorNetV7"
+
+        if v7 and not l_total.isfinite().all():
+            raise FloatingPointError("Non-finite V7 loss")
+
         l_total.backward()
+
+        if v7:
+            from torch.nn.utils import clip_grad_norm_
+            clip_grad_norm_(
+                self.net_g.parameters(),
+                max_norm=1.0,
+                error_if_nonfinite=True
+            )
+
         self.optimizer_g.step()
 
         self.log_dict = self.reduce_loss_dict(loss_dict)

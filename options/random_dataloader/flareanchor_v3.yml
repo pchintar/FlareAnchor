@@ -1,0 +1,69 @@
+name: flareanchor_v3_ddp
+model_type: DeflareModel
+scale: 1
+num_gpu: 2
+manual_seed: 0
+datasets:
+  train:
+    name: Flare7Kpp
+    type: Flare7kpp_Pair_Loader
+    image_path: dataset/Flickr24K
+    scattering_dict:
+      Flare7k_scattering: dataset/FlareX/Flare2D/input
+    light_dict:
+      Flare7k_light: dataset/FlareX/Flare2D/gt
+    data_ratio:
+    - 1
+    transform_base:
+      img_size: 512
+    transform_flare:
+      scale_min: 0.8
+      scale_max: 1.5
+      translate: 300
+      shear: 20
+    mask_type: null
+    use_shuffle: true
+    num_worker_per_gpu: 4
+    batch_size_per_gpu: 1
+    dataset_enlarge_ratio: 1
+    prefetch_mode: null
+network_g:
+  type: FlareAnchorNetV3
+  output_ch: 6
+  multi_stage: 1
+path:
+  pretrain_network_g: null
+  strict_load_g: true
+  resume_state: null
+train:
+  optim_g:
+    type: Adam
+    lr: 0.0001
+    weight_decay: 0
+    betas:
+    - 0.9
+    - 0.99
+  scheduler:
+    type: MultiStepLR
+    milestones:
+    - 200000
+    gamma: 1.0
+  ema_decay: 0
+  total_iter: 30000
+  warmup_iter: -1
+  l1_opt:
+    type: L_Abs_pure
+    loss_weight: 0.5
+  perceptual:
+    type: L_percepture
+    loss_weight: 0.5
+logger:
+  print_freq: 100
+  save_checkpoint_freq: 5000
+  use_tb_logger: false
+  wandb:
+    project: null
+    resume_id: null
+dist_params:
+  backend: nccl
+  port: 29500

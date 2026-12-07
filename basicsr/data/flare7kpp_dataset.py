@@ -32,14 +32,10 @@ class RandomGammaCorrection(object):
 			return TF.adjust_gamma(image,self.gamma,gain=1)
 
 def remove_background(image):
-	#the input of the image is PIL.Image form with [H,W,C]
-	image=np.float32(np.array(image))
-	_EPS=1e-7
-	rgb_max=np.max(image,(0,1))
-	rgb_min=np.min(image,(0,1))
-	image=(image-rgb_min)*rgb_max/(rgb_max-rgb_min+_EPS)
-	image=torch.from_numpy(image)
-	return image
+    rgb_max = image.amax(dim=(1,2), keepdim=True)
+    rgb_min = image.amin(dim=(1,2), keepdim=True)
+    return (image-rgb_min)*rgb_max/(rgb_max-rgb_min+1e-7)
+
 
 def glod_from_folder(folder_list, index_list):
 	ext = ['png','jpeg','jpg','bmp','tif']

@@ -1,0 +1,17 @@
+#!/bin/bash -l
+#$ -N flare_eval
+#$ -P ec500wc
+#$ -l h_rt=04:00:00
+#$ -pe omp 8
+#$ -l gpus=1
+#$ -l gpu_c=8.0
+#$ -j y
+#$ -cwd
+module load miniconda academic-ml/fall-2026
+conda activate fall-2026-pyt
+source .venv/bin/activate
+set -eo pipefail
+export PYTHONPATH="$PWD:${PYTHONPATH:-}"
+export TORCH_HOME="$PWD/.cache/torch"
+nvidia-smi
+python -u evaluate_anchor.py "$@"

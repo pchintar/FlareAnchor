@@ -1,199 +1,218 @@
-## FlareX: A Physics-Informed Dataset for Lens Flare Removal via 2D Synthesis and 3D Rendering ✨
+# FlareAnchor: Lightweight Lens Flare Removal
 
-[![Paper](https://img.shields.io/badge/Paper-NeurIPS%202025-blue)](https://arxiv.org/abs/2510.09995)
-[![Dataset](https://img.shields.io/badge/Dataset-Kaggle-green)](https://www.kaggle.com/datasets/lishenqu/flarex)
-[![visitors](https://visitor-badge.laobi.icu/badge?page_id=qulishen.FlareX&right_color=violet)](https://github.com/qulishen/FlareX)
-<!-- [![GitHub Stars](https://img.shields.io/github/stars/qulishen/FlareX?style=social)](https://github.com/qulishen/FlareX) -->
+<!-- FLAREANCHOR MODIFICATION NOTICE -->
+> **Modification notice:** FlareAnchor is a modified research implementation based on the GPL-3.0-licensed FlareX project. FlareAnchor-specific modifications are by Pranav Chintareddy and Conor Ruane. Modification date: December 6, 2026. Original licensing and attribution notices are retained.
 
-<p align="center">
-  <img src="logo1.png" width="1000px">
-</p>
+Research implementation of FlareAnchor, a lightweight neural
+architecture for single-image lens flare removal.
 
-This repository contains the official implementation of our NeurIPS 2025 paper 📄:
-<p>
-<div><strong>FlareX: A Physics-Informed Dataset for Lens Flare Removal via 2D Synthesis and 3D Rendering</strong></div>
-<div>
-  <a href="https://qulishen.github.io/">Lishen Qu</a>,
-  <a href="https://qulishen.github.io/">Zhihao Liu</a>,
-  <a href="https://jspan.github.io/">Jinshan Pan</a>,
-  <a href="https://joshyzhou.github.io/">Shihao Zhou</a>,
-  <a href="https://jingleishi.github.io/">Jinglei Shi</a>,
-  <a href="https://github.com/Calvin11311">Duosheng Chen</a>,
-  <a href="https://cv.nankai.edu.cn/">Jufeng Yang</a>
-</div>
-<div>Accepted to <strong>NeurIPS 2025</strong> 🎉</div>
+Developed as a research project at Boston University.
+
+**Authors:** Pranav Chintareddy, Conor Ruane
 
 ---
 
-## TL;DR 🚀 | 快速概览
+## 1. Project Overview
 
-- **Train (random synthesis)**: `./dist_train.sh GPU_NUM options/random_dataloader/uformer_option.yml`
-- **Train (depth-aware synthesis)**: `./dist_train.sh GPU_NUM options/deep_dataloader/uformer_option.yml` (requires `dataset/24K_res/`)
-- **Evaluate / Inference**: `python test_evaluate.py --input ... --output ... --gt ...`
+FlareAnchor investigates parameter-efficient image restoration
+for lens flare removal.
 
----
+The project builds upon the FlareX dataset and restoration
+framework while exploring lightweight architectures, optical
+guidance, feature interactions, and different reconstruction
+objectives.
 
-## Table of Contents 🧭 | 目录
+The objective is to reduce model complexity while retaining
+competitive restoration quality.
 
-- [Repository Structure](#repository-structure--仓库结构)
-- [Installation](#installation--安装)
-- [Data Preparation](#data-preparation--数据准备)
-- [Optional: Depth Preprocessing (DPT)](#optional-depth-preprocessing-dpt--可选深度预处理)
-- [Training](#training--训练)
-- [Testing & Inference](#testing--inference--测试与推理)
-- [Test Results](#test-results--结果)
-- [Citation](#citation--引用)
-
----
-
-## Repository Structure 📁 | 仓库结构
+## 2. Repository Structure
 
 ```text
-FlareX/
-├── basicsr/                         # Core training / models / datasets
-├── options/                         # YAML configs (random_dataloader, deep_dataloader)
-├── dist_train.sh                    # Distributed training entry (torchrun)
-├── test_evaluate.py                 # Inference + metrics
-├── requirements.txt                 # Python deps
-└── dataset/                         # Put datasets here (see below)
+FlareAnchor/
+├── basicsr/
+│   ├── archs/                 # Network architectures
+│   ├── data/                  # Dataset loaders
+│   ├── losses/                # Loss implementations
+│   ├── models/                # Training models
+│   └── utils/                 # Image and flare utilities
+│
+├── options/
+│   ├── random_dataloader/     # Training configurations
+│   └── deep_dataloader/       # Original FlareX configurations
+│
+├── architecture_backups/      # Historical architecture snapshots
+├── backups/                   # Earlier implementation snapshots
+├── evaluation_backups/        # Evaluation implementation history
+│
+├── train_anchor*.qsub         # SCC training jobs
+├── eval_anchor*.qsub          # SCC evaluation jobs
+├── evaluate_anchor.py         # Evaluation utilities
+├── test_evaluate.py           # Main evaluation implementation
+├── dist_train.sh              # Distributed training
+│
+├── requirements.txt
+├── LICENSE
+├── UPSTREAM_README.md
+└── README.md
 ```
 
----
+## 3. Architecture Development
 
-## Installation 🛠️ | 安装
+The repository contains multiple experimental iterations.
 
-### 1) Create environment (recommended) 🐍
+| Version | Implementation |
+|---------|----------------|
+| V1 | FlareAnchorNet |
+| V2 | Initial updated implementation |
+| V3 | FlareAnchorNetV3 |
+| V4 | FlareAnchorNetV4 |
+| V5 | FlareAnchorNetV5 |
+| V6 | FlareAnchorNetV6 |
+| V7 | FlareAnchorNetV7 |
+| V8 | FlareAnchorNetV8 |
+| V9 | V4 architecture with V3 checkpoint initialization |
+| V10 | V4 architecture with 100K checkpoint continuation |
 
-```bash
-conda create -n flarex python=3.9 -y
-conda activate flarex
+V9 and V10 are experimental training configurations, not
+independent network architectures.
+
+The corresponding source implementations are located in
+`basicsr/archs/` and `basicsr/models/`.
+
+Historical implementations and configurations are retained
+where available.
+
+## 4. Dataset Preparation
+
+The datasets are not included in this repository.
+
+Download the FlareX dataset:
+
+https://www.kaggle.com/datasets/lishenqu/flarex
+
+Download Flickr24K backgrounds:
+
+https://drive.google.com/file/d/1GNFGWfUbgXfELx5fZtjTjU2qqWnEa-Lr/view
+
+Expected directory structure:
+
+```text
+dataset/
+├── FlareX/
+│   ├── Flare2D/
+│   │   ├── input/
+│   │   └── gt/
+│   └── Flare3D/
+│       ├── input/
+│       └── gt/
+└── Flickr24K/
 ```
 
-### 2) Install dependencies 📦
+Refer to `UPSTREAM_README.md` for additional dataset
+preparation details.
+
+## 5. Environment
+
+The project was developed and experimented with on the
+Boston University Shared Computing Cluster (SCC).
+
+The experimental environment included:
+
+- PyTorch-based academic ML environment
+- Distributed PyTorch training
+- NVIDIA GPUs
+- Python virtual environment
+
+Install dependencies using:
 
 ```bash
 pip install -r requirements.txt
 ```
----
 
-## Data Preparation 🗂️ | 数据准备
+SCC-specific training scripts use the university's module
+and Conda environment configuration.
 
-This codebase expects the following paths by default (from `options/*.yml`) ✅
+## 6. Training
 
-### 1) FlareX (Kaggle) ✨
-
-Download from Kaggle:
-- 👉 [FlareX Dataset](https://www.kaggle.com/datasets/lishenqu/flarex)
-
-Place it under `dataset/FlareX/` and keep the internal structure, e.g.:
+Training configurations are located in:
 
 ```text
-dataset/
-└── FlareX/
-    ├── Flare2D/
-    │   ├── input/                   # used by configs as scattering_dict
-    │   └── gt/                      # used by configs as light_dict
-    └── Flare3D/
-        ├── input/                   # used by deep configs (image_pair_path.dataroot_lq)
-        └── gt/                      # used by deep configs (image_pair_path.dataroot_gt)
+options/random_dataloader/
 ```
 
-### 2) Backgrounds: Flickr24K 🌄
+For example, the V10 experiment uses:
 
-Download from Google Drive:
-- 👉 [Flickr24K Dataset](https://drive.google.com/file/d/1GNFGWfUbgXfELx5fZtjTjU2qqWnEa-Lr/view)
+```bash
+qsub train_anchor_v10_repro_200k.qsub
+```
 
-Place it under:
+The provided SCC scripts specify GPU allocation,
+distributed execution, and training configuration.
+
+Some reproduction configurations require pretrained
+checkpoints from earlier experimental stages. These
+checkpoints are not distributed in this repository.
+
+## 7. Evaluation
+
+Evaluation scripts and corresponding SCC job files are
+provided in the repository.
+
+Examples:
 
 ```text
-dataset/
-└── Flickr24K/                       # training background images
+evaluate_anchor.py
+evaluate_anchor_scalecheck.py
+evaluate_diagnostic.py
+
+eval_anchor.qsub
+eval_anchor_v3.qsub
+eval_anchor_v5.qsub
+eval_anchor_v6.qsub
+eval_anchor_v8.qsub
 ```
+
+Use the evaluation script corresponding to the
+architecture and checkpoint being tested.
+
+## 8. Reproducibility
+
+Training configurations are maintained under `options/`.
+
+Historical architecture snapshots are retained separately.
+
+Model checkpoints, datasets, training logs, and generated
+experiment directories are intentionally excluded from Git.
+
+For exact reproduction, use the matching configuration,
+checkpoint, dataset split, and evaluation implementation.
+
+## 9. Upstream Attribution
+
+This research repository is based on the original FlareX
+implementation:
+
+https://github.com/qulishen/FlareX
+
+Original paper:
+
+FlareX: A Physics-Informed Dataset for Lens Flare Removal
+via 2D Synthesis and 3D Rendering.
+
+https://arxiv.org/abs/2510.09995
+
+The original README is preserved as `UPSTREAM_README.md`.
+Original licensing and attribution notices are retained.
+
+See `LICENSE` for the applicable GPL-3.0 terms.
 
 ---
 
-## Optional: Depth Preprocessing (DPT) 🔍 | 可选深度预处理
+**Project:** FlareAnchor
 
-Depth-aware synthesis reads precomputed depth maps from `dataset/24K_res/` (see `basicsr/data/flareX_dataset.py`).
+**Focus:** Lightweight single-image lens flare removal
+**Institution:** Boston University
 
-### 1) Get DPT
-
-```bash
-git clone https://github.com/isl-org/DPT.git
-cd DPT
-```
-
-Download the DPT pretrained weights and place them in `DPT/weights/`.
-
-### 2) Predict depth for Flickr24K
-
-```bash
-python run_monodepth.py -i ../dataset/Flickr24K -o ../dataset/24K_res
-```
-
-Expected output:
-
-```text
-dataset/
-└── 24K_res/                         # depth maps (*.png) for Flickr24K
-```
-
----
-
-## Training 🏋️ | 训练
-
-### A) Random synthesis (no depth) 🎲
-
-```bash
-./dist_train.sh GPU_NUM options/random_dataloader/uformer_option.yml
-```
-
-- `GPU_NUM`: number of GPUs (e.g., `2`)
-- You can change model/config by swapping the YAML, e.g.:
-  - `options/random_dataloader/{uformer,mprnet,restormer,hinet}_option.yml`
-
-### B) Depth-aware synthesis 🧠
-
-Make sure `dataset/24K_res/` is ready first, then run:
-
-```bash
-./dist_train.sh GPU_NUM options/deep_dataloader/uformer_option.yml
-```
-
-> Tip: if you hit port conflicts, set `PORT`:
->
-> ```bash
-> PORT=29501 ./dist_train.sh 2 options/deep_dataloader/uformer_option.yml
-> ```
-
----
-
-## Testing & Inference 🔎 | 测试与推理
-
-`test_evaluate.py` supports inference + metric computation (PSNR/SSIM/LPIPS) 🧾
-
-### Example
-
-```bash
-python test_evaluate.py \
-  --input path/to/input_images \
-  --output path/to/output_dir \
-  --model_type Uformer \
-  --model_path weight/Uformer/Uformer_2d_3d_deep_1800.pth \
-  --gt path/to/gt_images
-```
-
-Optional:
-- `--mask path/to/masks` (if you have masks; used for extra metrics)
-
----
-
-## Test Results 📊 | 结果
-
-Pretrained results and files:
-- [Google Drive](https://drive.google.com/drive/folders/14BrL5oNOWcd5WZMfjkpLg7js4yjnhY7P?usp=sharing)
-
----
 
 ## Citation 📚 | 引用
 

@@ -1,0 +1,35 @@
+#!/bin/bash -l
+#$ -N flare_gpu_probe
+#$ -P ec500wc
+#$ -l h_rt=00:05:00
+#$ -pe omp 2
+#$ -l gpus=1
+#$ -l gpu_c=8.0
+#$ -j y
+#$ -cwd
+
+module load miniconda academic-ml/fall-2026
+conda activate fall-2026-pyt
+source .venv/bin/activate
+
+echo "===== GPU ENVIRONMENT ====="
+echo "HOST: $(hostname)"
+echo "CUDA_VISIBLE_DEVICES=$CUDA_VISIBLE_DEVICES"
+nvidia-smi
+
+echo "===== PYTORCH CUDA TEST ====="
+python - <<'PY'
+import torch
+
+print("PyTorch:", torch.__version__)
+print("CUDA:", torch.version.cuda)
+print("Available:", torch.cuda.is_available())
+print("Device count:", torch.cuda.device_count())
+
+x = torch.randn(1024, 1024, device="cuda")
+y = x @ x
+torch.cuda.synchronize()
+
+print("GPU:", torch.cuda.get_device_name(0))
+print("GPU computation: SUCCESS")
+PY

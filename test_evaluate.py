@@ -1,16 +1,12 @@
+from basicsr.archs.uformer_arch import Uformer
 import torch
 import torchvision
 import numpy as np
 from tqdm import tqdm
 from PIL import Image
 from basicsr.data.flare7k_dataset import Flare_Image_Loader,RandomGammaCorrection
-from basicsr.archs.uformer_arch import Uformer
-from basicsr.archs.ast_arch import AST
 import argparse
 import math
-from basicsr.archs.restormer_arch import Restormer
-from basicsr.archs.mprnet_arch import MPRNet
-from basicsr.archs.hinet_arch import HINet
 import re
 from basicsr.utils.flare_util import blend_light_source,get_args_from_json,save_args_to_json,mkdir,predict_flare_from_6_channel,predict_flare_from_3_channel
 from torch.distributions import Normal
@@ -145,7 +141,7 @@ def calculate_metrics_new(args):
     for i in tqdm(range(n)):
         img_gt = io.imread(gt_list[i])
         img_input = io.imread(input_list[i])
-        ssim += compare_ssim(img_gt, img_input, multichannel=True)
+        ssim += compare_ssim(img_gt, img_input, channel_axis=-1)
         psnr += compare_psnr(img_gt, img_input, data_range=255)
         lpips_val += compare_lpips(img_gt, img_input, loss_fn_alex)
         if args['mask'] is not None:
@@ -196,7 +192,7 @@ def calculate_metrics_new(args):
 #     for i in tqdm(range(n)):
 #         img_gt = io.imread(gt_list[i])
 #         img_input = io.imread(input_list[i])
-#         ssim0 = compare_ssim(img_gt, img_input, multichannel=True)
+#         ssim0 = compare_ssim(img_gt, img_input, channel_axis=-1)
 #         ssim += ssim0
 #         psnr0 = compare_psnr(img_gt, img_input, data_range=255)
 #         psnr += psnr0
@@ -251,7 +247,7 @@ def calculate_metrics(args):
         img_gt = io.imread(gt_list[i])      # H,W,3  uint8
         img_input = io.imread(input_list[i])
         # ---------------- 整图指标 ----------------
-        ssim0 = compare_ssim(img_gt, img_input, multichannel=True)
+        ssim0 = compare_ssim(img_gt, img_input, channel_axis=-1)
         ssim += ssim0
         psnr0 = compare_psnr(img_gt, img_input, data_range=255)
         psnr += psnr0
@@ -278,7 +274,7 @@ def calculate_metrics(args):
             img_input_nm = img_input.astype(np.float32) * inv_mask_3
             # 注意：SSIM 要在 float 上计算，可以直接用 0 填的区域
             ssim_nonmask_i = compare_ssim(
-                img_gt_nm, img_input_nm, multichannel=True, data_range=255
+                img_gt_nm, img_input_nm, channel_axis=-1, data_range=255
             )
             ssim_nonmask += ssim_nonmask_i
             # 保留原来的 mask 相关 psnr_c 计算
@@ -342,7 +338,7 @@ def demo(images_path,output_path,model_type,pretrain_dir):
     result_path=output_path
     torch.cuda.empty_cache()
     if model_type=='Uformer':
-        model=Uformer(img_size=512,img_ch=3).cuda()
+        model=Uformer(img_size=512,img_ch=3,output_ch=6).cuda()
         model.load_state_dict(load_params(pretrain_dir))
     elif model_type=='Restormer':
         model=Restormer().cuda()

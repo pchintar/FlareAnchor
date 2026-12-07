@@ -1,0 +1,18 @@
+#!/bin/bash -l
+#$ -N flareanchor
+#$ -P ec500wc
+#$ -l h_rt=12:00:00
+#$ -pe omp 8
+#$ -l gpus=1
+#$ -l gpu_c=8.0
+#$ -j y
+#$ -cwd
+module load miniconda academic-ml/fall-2026
+conda activate fall-2026-pyt
+source .venv/bin/activate
+set -eo pipefail
+export PYTHONPATH="$PWD:${PYTHONPATH:-}"
+export TORCH_HOME="$PWD/.cache/torch"
+export OMP_NUM_THREADS=4
+nvidia-smi
+python -u basicsr/train.py -opt "${1:-options/random_dataloader/flareanchor.yml}" --auto_resume "${@:2}"

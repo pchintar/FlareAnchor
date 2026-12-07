@@ -1,0 +1,73 @@
+name: flareanchor_v2
+model_type: FlareAnchorModel
+scale: 1
+num_gpu: 1
+manual_seed: 0
+datasets:
+  train:
+    name: Flare7Kpp
+    type: Flare7kpp_Pair_Loader
+    image_path: dataset/Flickr24K
+    scattering_dict:
+      Flare7k_scattering: dataset/FlareX/Flare2D/input
+    light_dict:
+      Flare7k_light: dataset/FlareX/Flare2D/gt
+    data_ratio:
+    - 1
+    transform_base:
+      img_size: 512
+    transform_flare:
+      scale_min: 0.8
+      scale_max: 1.5
+      translate: 300
+      shear: 20
+    mask_type: null
+    use_shuffle: true
+    num_worker_per_gpu: 4
+    batch_size_per_gpu: 2
+    dataset_enlarge_ratio: 1
+    prefetch_mode: null
+network_g:
+  type: FlareAnchorNet
+path:
+  pretrain_network_g: null
+  strict_load_g: true
+  resume_state: null
+train:
+  optim_g:
+    type: Adam
+    lr: 0.0001
+    weight_decay: 0
+    betas:
+    - 0.9
+    - 0.99
+  scheduler:
+    type: MultiStepLR
+    milestones:
+    - 200000
+    gamma: 1.0
+  ema_decay: 0
+  total_iter: 30000
+  warmup_iter: -1
+  pixel_opt:
+    type: L1Loss
+    loss_weight: 1.0
+  perceptual_opt:
+    type: PerceptualLoss
+    vgg_type: vgg19
+    layer_weights:
+      conv2_2: 1.0
+      conv3_4: 1.0
+    perceptual_weight: 0.05
+    style_weight: 0.0
+    criterion: l1
+logger:
+  print_freq: 100
+  save_checkpoint_freq: 1000
+  use_tb_logger: false
+  wandb:
+    project: null
+    resume_id: null
+dist_params:
+  backend: nccl
+  port: 29500

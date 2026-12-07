@@ -1,0 +1,65 @@
+# Python environments and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+
+# Model checkpoints and training states
+*.pth
+*.pt
+*.ckpt
+*.safetensors
+*.state
+
+# Datasets and downloads
+/dataset/*
+!/dataset/readme.md
+/downloads/
+/pretrained_flarex/
+
+# Generated experiment outputs
+/experiments/
+/results/
+/tb_logger/
+/wandb/
+/logs/
+
+# Torch and other caches
+.cache/
+
+# Training logs and scheduler output
+*.log
+*.out
+*.err
+*.o[0-9]*
+*.e[0-9]*
+
+# Archives and temporary files
+*.zip
+*.7z
+*.tar
+*.bak
+*.orig
+*.rej
+*.tmp
+.DS_Store
+
+# Local historical snapshots
+/architecture_backups/
+/backups/
+/evaluation_backups/
+
+# Local architecture and evaluation backups
+/backups/
+/architecture_backups/
+/evaluation_backups/
+/flare2d_pair_audit.png

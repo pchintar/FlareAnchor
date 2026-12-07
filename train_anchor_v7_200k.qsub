@@ -1,0 +1,26 @@
+#!/bin/bash -l
+#$ -N flarev7_200k
+#$ -P ec500wc
+#$ -l h_rt=24:00:00
+#$ -pe omp 8
+#$ -l gpus=2
+#$ -l gpu_c=8.0
+#$ -j y
+#$ -cwd
+
+module load miniconda academic-ml/fall-2026
+conda activate fall-2026-pyt
+source .venv/bin/activate
+
+set -eo pipefail
+
+export PYTHONPATH="$PWD:${PYTHONPATH:-}"
+export TORCH_HOME="$PWD/.cache/torch"
+export OMP_NUM_THREADS=4
+
+python -u -m torch.distributed.run \
+    --standalone --nproc_per_node=2 \
+    basicsr/train.py \
+    --launcher pytorch \
+    -opt options/random_dataloader/flareanchor_v7_200k.yml \
+    "$@"

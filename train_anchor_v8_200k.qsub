@@ -1,0 +1,44 @@
+#!/bin/bash -l
+#$ -N flarev8_200k
+#$ -P ec500wc
+#$ -l h_rt=24:00:00
+#$ -pe omp 8
+#$ -l gpus=2
+#$ -l gpu_c=8.0
+#$ -j y
+#$ -cwd
+
+module load miniconda academic-ml/fall-2026
+conda activate fall-2026-pyt
+source .venv/bin/activate
+set -eo pipefail
+export PYTHONPATH="$PWD:${PYTHONPATH:-}"
+export TORCH_HOME="$PWD/.cache/torch"
+export OMP_NUM_THREADS=4
+
+python -u - <<'CHECK'
+import torch
+from basicsr.archs import build_network
+from basicsr.models.deflare_v8_model import preservation_losses
+net = build_network(dict(type='FlareAnchorNetV8',output_ch=6,multi_stage=1)).cuda().train()
+x = torch.rand(1,3,128,128,device='cuda')
+y = net(x)
+assert y.shape == (1,6,128,128) and torch.isfinite(y).all()
+assert torch.equal(y[:,:3],x), 'Identity initialization failed'
+assert y.min() >= 0 and y.max() <= 1
+m,s = preservation_losses(y[:,:3],torch.rand_like(x),x)
+assert torch.isfinite(m+s)
+(y.abs().mean()+m+s).backward()
+assert all(p.grad is not None and torch.isfinite(p.grad).all() for p in net.parameters())
+print('V8 validation PASS. Parameters:',sum(p.numel() for p in net.parameters()))
+CHECK
+
+run_train() {
+    python -u -m torch.distributed.run --standalone --nproc_per_node=2 \
+        basicsr/train.py --launcher pytorch \
+        -opt options/random_dataloader/flareanchor_v8_200k.yml "$@"
+}
+
+run_train --force_yml name=flareanchor_v8_smoke train:total_iter=50 logger:print_freq=1 logger:save_checkpoint_freq=50
+printf '\nV8 REAL-DATA SMOKE PASSED; STARTING FULL TRAINING\n'
+run_train
