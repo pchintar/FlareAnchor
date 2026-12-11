@@ -132,7 +132,9 @@ def main():
             raise RuntimeError(
                 f"Expected six output channels, received {prediction.shape[1]}"
             )
-        prediction = prediction[valid.bool()].reshape(1, 6, height, width)
+        prediction = torch.masked_select(prediction, valid.bool()).reshape(
+            1, 6, height, width
+        )
         clean_prediction = prediction[:, :3]
         resize_original = T.Resize(original.shape[-2:], antialias=True)
         restored = original - resize_original(small - clean_prediction)
