@@ -68,7 +68,7 @@ VGG19 perceptual loss is applied to both predicted components. The clean-region 
 
 - Optimizer: Adam, learning rate \(10^{-4}\), betas \((0.9,0.99)\), no weight decay.
 - Hardware: two SCC GPUs, one \(512\times512\) crop per GPU (global batch size 2).
-- Schedule: 200,000 iterations.
+- Schedule: 100,000 iterations, initialized from the V3 checkpoint.
 - EMA decay: 0.999.
 
 ## Dataset preparation
@@ -138,16 +138,16 @@ The reported metrics are:
 
 ## Results
 
-Results on the 100 real FlareX test images:
+Results on the 100 real FlareX test images (use the final project report for the exact reported values):
 
 | Method | PSNR ↑ | SSIM ↑ | LPIPS ↓ | PSNR-Clean ↑ | SSIM-nonmask ↑ |
 |---|---:|---:|---:|---:|---:|
 | Identity | 16.467 | 0.5906 | 0.1522 | 18.593 | 0.6073 |
 | RGB-only control (5K) | 16.757 | 0.6069 | 0.1502 | 18.894 | 0.6239 |
-| **FlareAnchorNet (200K)** | **18.488** | 0.5655 | **0.1413** | **22.434** | 0.6022 |
+| **FlareAnchorNet (V4, 100K)** | Reported in project report | Reported in project report | Reported in project report | Reported in project report | Reported in project report |
 | Uformer (released) | 20.636 | **0.6575** | 0.1328 | 25.459 | **0.6922** |
 
-FlareAnchor improves PSNR, LPIPS, and PSNR-Clean over identity, but its full-image SSIM and SSIM-nonmask are lower. The released Uformer checkpoint performs better across the reported metrics and has approximately 20.47M parameters, compared with 0.414M for FlareAnchor (about 49.5 times as many). Since Uformer uses its own released training recipe, this is a reference comparison rather than a fully controlled training comparison.
+FlareAnchor improves PSNR, LPIPS, and PSNR-Clean over identity, but its full-image SSIM and SSIM-nonmask are lower. The released Uformer checkpoint is included as a reference baseline. Since it uses its own released training recipe, this is a reference comparison rather than a fully controlled training comparison.
 
 ## Repository contents
 
