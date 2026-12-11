@@ -124,7 +124,7 @@ qsub eval_flareanchor.qsub \
   --gt dataset/FlareX/test/gt \
   --mask dataset/FlareX/test/mask \
   --output results/flareanchor_scratch_200k \
-  --model_path checkpoints/flareanchor_scratch_200k.pth \
+  --model_path checkpoints/flareanchor_scratch_200k.pth
 ```
 
 For the supplementary teacher-guided model:
@@ -135,7 +135,7 @@ qsub eval_flareanchor.qsub \
   --gt dataset/FlareX/test/gt \
   --mask dataset/FlareX/test/mask \
   --output results/flareanchor_kd_100k \
-  --model_path checkpoints/flareanchor_kd_100k.pth \
+  --model_path checkpoints/flareanchor_kd_100k.pth
 ```
 
 The evaluator resizes each input to \(512\times512\), runs the model, and applies the clean-head residual correction before resizing the restored result to its original resolution. It saves restored images and per-image/mean metric results under the requested output directory.
