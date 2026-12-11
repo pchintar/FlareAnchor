@@ -119,25 +119,23 @@ Both checkpoints use the FlareAnchorNetV4 architecture and contain **413,743 tra
 Evaluation uses the 100 real FlareX test pairs and the same inference implementation for both checkpoints. From the repository root on the SCC, submit the primary model:
 
 ```bash
-qsub eval_anchor_v3.qsub \
+qsub eval_flareanchor.qsub \
   --input dataset/FlareX/test/input \
   --gt dataset/FlareX/test/gt \
   --mask dataset/FlareX/test/mask \
   --output results/flareanchor_scratch_200k \
   --model_path checkpoints/flareanchor_scratch_200k.pth \
-  --model_type FlareAnchorNetV4
 ```
 
 For the supplementary teacher-guided model:
 
 ```bash
-qsub eval_anchor_v3.qsub \
+qsub eval_flareanchor.qsub \
   --input dataset/FlareX/test/input \
   --gt dataset/FlareX/test/gt \
   --mask dataset/FlareX/test/mask \
   --output results/flareanchor_kd_100k \
   --model_path checkpoints/flareanchor_kd_100k.pth \
-  --model_type FlareAnchorNetV4
 ```
 
 The evaluator resizes each input to \(512\times512\), runs the model, and applies the clean-head residual correction before resizing the restored result to its original resolution. It saves restored images and per-image/mean metric results under the requested output directory.
@@ -172,7 +170,7 @@ FlareAnchorNetV4 has **413,743 parameters**, compared with **20,473,888** for th
 - `basicsr/data/` and `basicsr/losses/`: data and loss implementations.
 - `options/random_dataloader/`: training configurations.
 - `train_anchor_v9_*.qsub`: SCC training job scripts.
-- `eval_anchor_v3.qsub` and `test_evaluate_anchor_v3.py`: evaluation entry point and implementation.
+- `eval_flareanchor.qsub` and `evaluate_flareanchor.py`: evaluation entry point and implementation.
 - `measure_model_cost.py` and `model_cost_comparison.csv`: model-size comparison.
 - `checkpoints/`: the two released final checkpoints.
 - `UPSTREAM_README.md`: original upstream documentation.
