@@ -169,7 +169,7 @@ FlareAnchorNetV4 has **413,743 parameters**, compared with **20,473,888** for th
 - `basicsr/models/`: training model implementations, including the teacher-guided model.
 - `basicsr/data/` and `basicsr/losses/`: data and loss implementations.
 - `options/random_dataloader/`: training configurations.
-- `train_anchor_v9_*.qsub`: SCC training job scripts.
+- `train_anchor_v9_scratch_200k.qsub` and `train_anchor_v9_uformer_kd_100k.qsub`: selected SCC training jobs.
 - `eval_flareanchor.qsub` and `evaluate_flareanchor.py`: evaluation entry point and implementation.
 - `measure_model_cost.py` and `model_cost_comparison.csv`: model-size comparison.
 - `checkpoints/`: the two released final checkpoints.
