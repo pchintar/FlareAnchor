@@ -87,10 +87,10 @@ dataset/
     ├── Flare2D/
     │   ├── input/
     │   └── gt/
-    └── Flare2D test data (training flare templates only)
-
-# Keep the 100 real test pairs and their masks in separate directories.
-# Supply those three directory paths to the evaluation command.
+    └── test/
+        ├── input/
+        ├── gt/
+        └── mask/
 ```
 
 The evaluation folders should contain the same 100 image names in `input/`, `gt/`, and `mask/`. In the masks, white pixels indicate flare-affected regions.
@@ -128,11 +128,7 @@ I_{\mathrm{restored}}=I-\operatorname{Resize}\left(I_{512}-\hat J_{512}\right).
 
 It then applies the project’s highlight-region blending step (threshold 0.97), saves restored images, computes per-image metrics, and reports their averages.
 
-Outputs are written to:
-
-- `results/flareanchor_200k/restored/`: restored test images.
-- `results/flareanchor_200k/metrics.csv`: per-image metrics.
-- `results/flareanchor_200k/summary.txt`: mean metrics over the test set.
+Evaluation images and the per-image/aggregate metric report are written under `results/flareanchor_v7_stable_200k/`. The job log also prints the aggregate scores.
 
 The reported metrics are:
 
@@ -157,8 +153,8 @@ FlareAnchor improves PSNR, LPIPS, and PSNR-Clean over identity, but its full-ima
 
 - `basicsr/`: network, data, loss, model, and utility implementations.
 - `options/`: training and baseline configurations.
-- `evaluate_flareanchor.py`: evaluation on the real FlareX test set.
-- `eval_flareanchor.qsub`: BU SCC evaluation job.
+- `test_evaluate_anchor_v3.py`: folder-based evaluation used for the reported metrics.
+- `eval_anchor_v3.qsub`: BU SCC evaluation job.
 - `UPSTREAM_README.md`: original upstream documentation.
 
 Datasets, checkpoints, training logs, and generated experiment outputs are excluded from Git.
