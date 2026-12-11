@@ -1,222 +1,164 @@
 # FlareAnchor: Lightweight Lens Flare Removal
 
-<!-- FLAREANCHOR MODIFICATION NOTICE -->
-> **Modification notice:** FlareAnchor is a modified research implementation based on the GPL-3.0-licensed FlareX project. FlareAnchor-specific modifications are by Pranav Chintareddy and Conor Ruane. Modification date: December 6, 2026. Original licensing and attribution notices are retained.
+FlareAnchor is a lightweight, anchor-guided network for single-image lens flare removal.
 
-Research implementation of FlareAnchor, a lightweight neural
-architecture for single-image lens flare removal.
+**Authors:** Pranav Chintareddy and Conor Ruane  
+**Institution:** Boston University
 
-Developed as a research project at Boston University.
+## Overview
 
-**Authors:** Pranav Chintareddy, Conor Ruane
+FlareAnchor combines RGB input with five parameter-free image-guidance maps, then uses a compact encoder–decoder with learned global feature anchors to predict the clean image and flare component.
 
----
+The network has **413,743 trainable parameters**.
 
-## 1. Project Overview
+## Architecture
 
-FlareAnchor investigates parameter-efficient image restoration
-for lens flare removal.
+The input consists of RGB plus five fixed guidance maps:
 
-The project builds upon the FlareX dataset and restoration
-framework while exploring lightweight architectures, optical
-guidance, feature interactions, and different reconstruction
-objectives.
+- Luminance.
+- Normalized local contrast at Gaussian scales \(\sigma=3\) and \(\sigma=15\).
+- Sobel edge magnitude.
+- Chromatic spread.
 
-The objective is to reduce model complexity while retaining
-competitive restoration quality.
+These eight channels pass through a four-scale encoder with widths \(16, 32, 72, 136\). Gated blocks provide local feature processing; the two coarsest encoder stages also use depthwise \(1\times11\) and \(11\times1\) filters for directional context.
 
-## 2. Repository Structure
+At the bottleneck, **12 learned global feature anchors** aggregate and redistribute information across spatial locations. A skip-connected decoder restores spatial detail. Two sigmoid RGB heads predict the clean image and flare component.
 
-```text
-FlareAnchor/
-├── basicsr/
-│   ├── archs/                 # Network architectures
-│   ├── data/                  # Dataset loaders
-│   ├── losses/                # Loss implementations
-│   ├── models/                # Training models
-│   └── utils/                 # Image and flare utilities
-│
-├── options/
-│   ├── random_dataloader/     # Training configurations
-│   └── deep_dataloader/       # Original FlareX configurations
-│
-├── architecture_backups/      # Historical architecture snapshots
-├── backups/                   # Earlier implementation snapshots
-├── evaluation_backups/        # Evaluation implementation history
-│
-├── train_anchor*.qsub         # SCC training jobs
-├── eval_anchor*.qsub          # SCC evaluation jobs
-├── evaluate_anchor.py         # Evaluation utilities
-├── test_evaluate.py           # Main evaluation implementation
-├── dist_train.sh              # Distributed training
-│
-├── requirements.txt
-├── LICENSE
-├── UPSTREAM_README.md
-└── README.md
-```
+The anchors are learned feature summaries, not estimates of physical light-source locations.
 
-## 3. Architecture Development
+## Training
 
-The repository contains multiple experimental iterations.
+### Data
 
-| Version | Implementation |
-|---------|----------------|
-| V1 | FlareAnchorNet |
-| V2 | Initial updated implementation |
-| V3 | FlareAnchorNetV3 |
-| V4 | FlareAnchorNetV4 |
-| V5 | FlareAnchorNetV5 |
-| V6 | FlareAnchorNetV6 |
-| V7 | FlareAnchorNetV7 |
-| V8 | FlareAnchorNetV8 |
-| V9 | V4 architecture with V3 checkpoint initialization |
-| V10 | V4 architecture with 100K checkpoint continuation |
+Training composites are generated online from:
 
-V9 and V10 are experimental training configurations, not
-independent network architectures.
+- **23,949** clean Flickr24K photographs.
+- **9,500** FlareX 2D flare templates.
 
-The corresponding source implementations are located in
-`basicsr/archs/` and `basicsr/models/`.
+The 3,000 FlareX 3D renders are not used. The **100 real FlareX test pairs and their masks** are reserved for evaluation.
 
-Historical implementations and configurations are retained
-where available.
+For each training sample, a clean background and sampled flare layer are combined. Training uses \(512\times512\) crops and random flips. Flare augmentation includes rotation, scaling from 0.8 to 1.5, translation up to 300 pixels, and shearing up to \(20^\circ\). The background receives gamma/gain variation and small noise; the flare receives brightness/colour variation and Gaussian blur. The composition gamma is sampled uniformly from 1.8 to 2.2.
 
-## 4. Dataset Preparation
+### Objective
+
+The weighted pixel loss supervises the clean estimate, flare estimate, and their recomposition:
+
+\[
+L_1=0.5\left(\|\hat J-J\|_1+\|\hat F-F\|_1+2\|\hat I-I\|_1\right).
+\]
+
+The full objective is
+
+\[
+L=L_1+0.5L_{\mathrm{VGG}}+2L_{\mathrm{MSE}}
+  +0.1L_{\mathrm{SSIM}}+0.01L_{\mathrm{div}}.
+\]
+
+VGG19 perceptual loss is applied to both predicted components. The clean-region MSE and SSIM terms use the synthetic flare mask; SSIM is evaluated only on \(11\times11\) windows fully outside that mask. The diversity term discourages redundant anchor-assignment maps.
+
+### Optimization
+
+- Optimizer: Adam, learning rate \(10^{-4}\), betas \((0.9,0.99)\), no weight decay.
+- Hardware: two SCC GPUs, one \(512\times512\) crop per GPU (global batch size 2).
+- Schedule: 200,000 iterations.
+- EMA decay: 0.999.
+
+## Dataset preparation
 
 The datasets are not included in this repository.
 
-Download the FlareX dataset:
+- [FlareX dataset](https://www.kaggle.com/datasets/lishenqu/flarex)
+- [Flickr24K backgrounds](https://drive.google.com/file/d/1GNFGWfUbgXfELx5fZtjTjU2qqWnEa-Lr/view)
 
-https://www.kaggle.com/datasets/lishenqu/flarex
-
-Download Flickr24K backgrounds:
-
-https://drive.google.com/file/d/1GNFGWfUbgXfELx5fZtjTjU2qqWnEa-Lr/view
-
-Expected directory structure:
+Arrange the files as follows:
 
 ```text
 dataset/
-├── FlareX/
-│   ├── Flare2D/
-│   │   ├── input/
-│   │   └── gt/
-│   └── Flare3D/
-│       ├── input/
-│       └── gt/
-└── Flickr24K/
+├── Flickr24K/
+└── FlareX/
+    ├── Flare2D/
+    │   ├── input/
+    │   └── gt/
+    └── test/
+        ├── input/
+        ├── gt/
+        └── mask/
 ```
 
-Refer to `UPSTREAM_README.md` for additional dataset
-preparation details.
+The evaluation folders should contain the same 100 image names in `input/`, `gt/`, and `mask/`. In the masks, white pixels indicate flare-affected regions.
 
-## 5. Environment
+## Environment
 
-The project was developed and experimented with on the
-Boston University Shared Computing Cluster (SCC).
-
-The experimental environment included:
-
-- PyTorch-based academic ML environment
-- Distributed PyTorch training
-- NVIDIA GPUs
-- Python virtual environment
-
-Install dependencies using:
+The project uses PyTorch and the BasicSR training framework. Install the Python dependencies with:
 
 ```bash
 pip install -r requirements.txt
 ```
 
-SCC-specific training scripts use the university's module
-and Conda environment configuration.
+The supplied SCC job script uses the Boston University academic-ML environment.
 
-## 6. Training
+## Evaluation
 
-Training configurations are located in:
+Evaluation is performed on the **100 real FlareX test pairs**. The checkpoint is not included in the repository; provide the trained 200K checkpoint when submitting the job.
 
-```text
-options/random_dataloader/
-```
-
-For example, the V10 experiment uses:
+From the repository root on the BU SCC, run:
 
 ```bash
-qsub train_anchor_v10_repro_200k.qsub
+qsub eval_flareanchor.qsub \
+  --input dataset/FlareX/test/input \
+  --gt dataset/FlareX/test/gt \
+  --mask dataset/FlareX/test/mask \
+  --output results/flareanchor_200k \
+  --model_path /path/to/net_g_200000.pth
 ```
 
-The provided SCC scripts specify GPU allocation,
-distributed execution, and training configuration.
+The evaluation script resizes each input to \(512\times512\), runs the network, and applies the clean-head residual correction before resizing the restored result to the original resolution. It saves the restored images and computes per-image metrics, then reports their averages.
 
-Some reproduction configurations require pretrained
-checkpoints from earlier experimental stages. These
-checkpoints are not distributed in this repository.
+Outputs are written to:
 
-## 7. Evaluation
+- `results/flareanchor_200k/restored/`: restored test images.
+- `results/flareanchor_200k/metrics.csv`: per-image metrics.
+- `results/flareanchor_200k/summary.txt`: mean metrics over the test set.
 
-Evaluation scripts and corresponding SCC job files are
-provided in the repository.
+The reported metrics are:
 
-Examples:
+- **PSNR, SSIM, LPIPS:** full-image metrics.
+- **PSNR-Clean:** PSNR computed only on pixels outside the flare mask.
+- **SSIM-nonmask:** SSIM after zero-filling flare-masked pixels in both images. This is a project-specific measure, not the official FlareX masked-SSIM protocol.
 
-```text
-evaluate_anchor.py
-evaluate_anchor_scalecheck.py
-evaluate_diagnostic.py
+## Results
 
-eval_anchor.qsub
-eval_anchor_v3.qsub
-eval_anchor_v5.qsub
-eval_anchor_v6.qsub
-eval_anchor_v8.qsub
-```
+Results on the 100 real FlareX test images:
 
-Use the evaluation script corresponding to the
-architecture and checkpoint being tested.
+| Method | PSNR ↑ | SSIM ↑ | LPIPS ↓ | PSNR-Clean ↑ | SSIM-nonmask ↑ |
+|---|---:|---:|---:|---:|---:|
+| Identity | 16.467 | 0.5906 | 0.1522 | 18.593 | 0.6073 |
+| RGB-only control (5K) | 16.757 | 0.6069 | 0.1502 | 18.894 | 0.6239 |
+| **FlareAnchorNet (200K)** | **18.488** | 0.5655 | **0.1413** | **22.434** | 0.6022 |
+| Uformer (released) | 20.636 | **0.6575** | 0.1328 | 25.459 | **0.6922** |
 
-## 8. Reproducibility
+FlareAnchor improves PSNR, LPIPS, and PSNR-Clean over identity, but its full-image SSIM and SSIM-nonmask are lower. The released Uformer checkpoint performs better across the reported metrics and has approximately 20.47M parameters, compared with 0.414M for FlareAnchor (about 49.5 times as many). Since Uformer uses its own released training recipe, this is a reference comparison rather than a fully controlled training comparison.
 
-Training configurations are maintained under `options/`.
+## Repository contents
 
-Historical architecture snapshots are retained separately.
+- `basicsr/`: network, data, loss, model, and utility implementations.
+- `options/`: training and baseline configurations.
+- `evaluate_flareanchor.py`: evaluation on the real FlareX test set.
+- `eval_flareanchor.qsub`: BU SCC evaluation job.
+- `UPSTREAM_README.md`: original upstream documentation.
 
-Model checkpoints, datasets, training logs, and generated
-experiment directories are intentionally excluded from Git.
+Datasets, checkpoints, training logs, and generated experiment outputs are excluded from Git.
 
-For exact reproduction, use the matching configuration,
-checkpoint, dataset split, and evaluation implementation.
+## Upstream attribution and license
 
-## 9. Upstream Attribution
+This repository is based on the [FlareX implementation](https://github.com/qulishen/FlareX) and retains its original attribution and licensing notices.
 
-This research repository is based on the original FlareX
-implementation:
+**FlareX paper:** *FlareX: A Physics-Informed Dataset for Lens Flare Removal via 2D Synthesis and 3D Rendering.*
 
-https://github.com/qulishen/FlareX
+- [Paper](https://arxiv.org/abs/2510.09995)
+- [Original repository](https://github.com/qulishen/FlareX)
 
-Original paper:
-
-FlareX: A Physics-Informed Dataset for Lens Flare Removal
-via 2D Synthesis and 3D Rendering.
-
-https://arxiv.org/abs/2510.09995
-
-The original README is preserved as `UPSTREAM_README.md`.
-Original licensing and attribution notices are retained.
-
-See `LICENSE` for the applicable GPL-3.0 terms.
-
----
-
-**Project:** FlareAnchor
-
-**Focus:** Lightweight single-image lens flare removal
-**Institution:** Boston University
-
-
-## Citation 📚 | 引用
-
-If you find this work useful, please cite:
+See [LICENSE](LICENSE) for the applicable GPL-3.0 terms. The original README is preserved as [UPSTREAM_README.md](UPSTREAM_README.md).
 
 ```bibtex
 @inproceedings{FlareX_lishenqu,
