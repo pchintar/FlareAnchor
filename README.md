@@ -47,7 +47,15 @@ The weighted pixel loss supervises the clean estimate, flare estimate, and their
 L_1=0.5\left(\|\hat J-J\|_1+\|\hat F-F\|_1+2\|\hat I-I\|_1\right).
 \]
 
-The full objective is
+The gamma-aware recomposition is
+
+\[
+\hat I=\operatorname{clip}\!\left[
+  \left(\hat J^{\gamma_s}+\hat F^{\gamma_s}\right)^{1/\gamma_s},
+  10^{-7},1\right],
+\]
+
+where \(\gamma_s\) is sampled during synthetic composition. The full objective is
 
 \[
 L=L_1+0.5L_{\mathrm{VGG}}+2L_{\mathrm{MSE}}
@@ -79,10 +87,10 @@ dataset/
     ├── Flare2D/
     │   ├── input/
     │   └── gt/
-    └── test/
-        ├── input/
-        ├── gt/
-        └── mask/
+    └── Flare2D test data (training flare templates only)
+
+# Keep the 100 real test pairs and their masks in separate directories.
+# Supply those three directory paths to the evaluation command.
 ```
 
 The evaluation folders should contain the same 100 image names in `input/`, `gt/`, and `mask/`. In the masks, white pixels indicate flare-affected regions.
@@ -112,7 +120,13 @@ qsub eval_flareanchor.qsub \
   --model_path /path/to/net_g_200000.pth
 ```
 
-The evaluation script resizes each input to \(512\times512\), runs the network, and applies the clean-head residual correction before resizing the restored result to the original resolution. It saves the restored images and computes per-image metrics, then reports their averages.
+The evaluation script resizes each input to \(512\times512\), runs the network, and reconstructs the restored image using the clean-head residual correction:
+
+\[
+I_{\mathrm{restored}}=I-\operatorname{Resize}\left(I_{512}-\hat J_{512}\right).
+\]
+
+It then applies the project’s highlight-region blending step (threshold 0.97), saves restored images, computes per-image metrics, and reports their averages.
 
 Outputs are written to:
 
