@@ -1,30 +1,32 @@
 # FlareAnchor: Lightweight Lens Flare Removal
 
-FlareAnchor is a lightweight, anchor-guided network for single-image lens flare removal.
+FlareAnchor is a compact, anchor-guided network for single-image lens flare removal. It combines parameter-free image guidance, multi-scale convolutional processing, and learned global feature anchors to predict the clean image and flare component.
 
-**Authors:** Pranav Chintareddy and Conor Ruane  
-**Institution:** Boston University
+**Authors:** Pranav Chintareddy ([pchintar@bu.edu](mailto:pchintar@bu.edu)) and Conor Ruane ([ruane@bu.edu](mailto:ruane@bu.edu))
 
 ## Overview
 
-FlareAnchor combines RGB input with five parameter-free image-guidance maps, then uses a compact encoder–decoder with learned global feature anchors to predict the clean image and flare component.
+The released network is **FlareAnchorNetV4**, with **413,743 trainable parameters**. The V9 label refers to the final training runs/configurations, not a separate network architecture.
 
-The network has **413,743 trainable parameters**.
+This release contains two selected checkpoints:
+
+- **Primary — 200K non-distilled model:** trained without teacher distillation.
+- **Supplementary — 100K Uformer teacher-guided model:** initialized from a FlareAnchor checkpoint and further trained with guidance from the released Uformer model.
+
+Only these two final checkpoints are included; intermediate checkpoints and training logs are not part of the release.
 
 ## Architecture
 
-The input consists of RGB plus five fixed guidance maps:
+The network concatenates RGB input with five parameter-free guidance maps:
 
 - Luminance.
 - Normalized local contrast at Gaussian scales \(\sigma=3\) and \(\sigma=15\).
 - Sobel edge magnitude.
 - Chromatic spread.
 
-These eight channels pass through a four-scale encoder with widths \(16, 32, 72, 136\). Gated blocks provide local feature processing; the two coarsest encoder stages also use depthwise \(1\times11\) and \(11\times1\) filters for directional context.
+The resulting eight-channel input passes through a four-scale encoder with channel widths \(16, 32, 72, 136\). Gated convolutional blocks provide local feature processing. The two coarsest encoder stages also use depthwise directional filters \(1\times11\) and \(11\times1\).
 
-At the bottleneck, **12 learned global feature anchors** aggregate and redistribute information across spatial locations. A skip-connected decoder restores spatial detail. Two sigmoid RGB heads predict the clean image and flare component.
-
-The anchors are learned feature summaries, not estimates of physical light-source locations.
+At the bottleneck, **12 learned global feature anchors** aggregate and redistribute information across spatial locations. A skip-connected decoder reconstructs spatial detail, and two sigmoid RGB heads predict the clean image and flare component. The anchors are learned feature summaries, not estimates of physical light-source locations.
 
 ## Training
 
@@ -35,37 +37,43 @@ Training composites are generated online from:
 - **23,949** clean Flickr24K photographs.
 - **9,500** FlareX 2D flare templates.
 
-The 3,000 FlareX 3D renders are not used. The **100 real FlareX test pairs and their masks** are reserved for evaluation.
+The FlareX 3D renders are not used. The **100 real FlareX test pairs and their masks** are reserved for evaluation.
 
-For each training sample, a clean background and sampled flare layer are combined. Training uses \(512\times512\) crops and random flips. Flare augmentation includes rotation, scaling from 0.8 to 1.5, translation up to 300 pixels, and shearing up to \(20^\circ\). The background receives gamma/gain variation and small noise; the flare receives brightness/colour variation and Gaussian blur. The composition gamma is sampled uniformly from 1.8 to 2.2.
+Training uses \(512\times512\) crops and random flips. Flare augmentation includes rotation, scaling from 0.8 to 1.5, translation, and shearing. Backgrounds receive gamma/gain variation and small noise; flare layers receive brightness/colour variation and Gaussian blur. Composition gamma is sampled uniformly from 1.8 to 2.2.
 
-### Objective
+### Primary model objective
 
-The weighted pixel loss supervises the clean estimate, flare estimate, and their recomposition:
-
-\[
-L_1=0.5\left(\|\hat J-J\|_1+\|\hat F-F\|_1+2\|\hat I-I\|_1\right).
-\]
-
-The full objective is
+The primary model uses weighted pixel supervision for the clean estimate, flare estimate, and recomposition:
 
 \[
-L=L_1+0.5L_{\mathrm{VGG}}+2L_{\mathrm{MSE}}
-  +0.1L_{\mathrm{SSIM}}+0.01L_{\mathrm{div}}.
+L_{\mathrm{pix}} =
+0.5\left(
+\|\hat J-J\|_1+
+\|\hat F-F\|_1+
+2\|\hat I-I\|_1
+\right).
 \]
 
-VGG19 perceptual loss is applied to both predicted components. The clean-region MSE and SSIM terms use the synthetic flare mask; SSIM is evaluated only on \(11\times11\) windows fully outside that mask. The diversity term discourages redundant anchor-assignment maps.
+The complete objective is:
 
-### Optimization
+\[
+L =
+L_{\mathrm{pix}}
++0.5L_{\mathrm{VGG}}
++2L_{\mathrm{MSE}}
++0.1L_{\mathrm{SSIM}}
++0.01L_{\mathrm{div}}.
+\]
 
-- Optimizer: Adam, learning rate \(10^{-4}\), betas \((0.9,0.99)\), no weight decay.
-- Hardware: two SCC GPUs, one \(512\times512\) crop per GPU (global batch size 2).
-- Schedule: 200,000 iterations.
-- EMA decay: 0.999.
+VGG19 perceptual loss supervises both predicted components. Clean-region MSE and SSIM use the synthetic flare mask, and the diversity term discourages redundant anchor-assignment maps.
+
+The primary run uses Adam (learning rate \(10^{-4}\), betas \((0.9,0.99)\)), EMA decay 0.999, and 200,000 total iterations. The supplementary model uses Uformer teacher guidance for 100,000 iterations.
+
+Training configurations and SCC job scripts are provided in the repository. The released checkpoints can be used directly for evaluation without rerunning training.
 
 ## Dataset preparation
 
-The datasets are not included in this repository.
+Datasets are not included in this repository. Download:
 
 - [FlareX dataset](https://www.kaggle.com/datasets/lishenqu/flarex)
 - [Flickr24K backgrounds](https://drive.google.com/file/d/1GNFGWfUbgXfELx5fZtjTjU2qqWnEa-Lr/view)
@@ -85,73 +93,95 @@ dataset/
         └── mask/
 ```
 
-The evaluation folders should contain the same 100 image names in `input/`, `gt/`, and `mask/`. In the masks, white pixels indicate flare-affected regions.
+The evaluation folders must contain matching filenames for all 100 test pairs. White mask pixels indicate flare-affected regions.
 
 ## Environment
 
-The project uses PyTorch and the BasicSR training framework. Install the Python dependencies with:
+The project uses PyTorch and the BasicSR training framework. Install dependencies with:
 
 ```bash
 pip install -r requirements.txt
 ```
 
-The supplied SCC job script uses the Boston University academic-ML environment.
+The supplied SCC job scripts use the academic-ML Conda environment.
+
+## Released checkpoints
+
+| Role | Checkpoint | Training |
+|---|---|---:|
+| **Primary** | [flareanchor_scratch_200k.pth](checkpoints/flareanchor_scratch_200k.pth) | 200K iterations, no teacher distillation |
+| Supplementary | [flareanchor_kd_100k.pth](checkpoints/flareanchor_kd_100k.pth) | 100K iterations, Uformer teacher-guided |
+
+Both checkpoints use the FlareAnchorNetV4 architecture and contain **413,743 trainable parameters**.
 
 ## Evaluation
 
-Evaluation is performed on the **100 real FlareX test pairs**. The checkpoint is not included in the repository; provide the trained 200K checkpoint when submitting the job.
-
-From the repository root on the BU SCC, run:
+Evaluation uses the 100 real FlareX test pairs and the same inference implementation for both checkpoints. From the repository root on the SCC, submit the primary model:
 
 ```bash
-qsub eval_flareanchor.qsub \
+qsub eval_anchor_v3.qsub \
   --input dataset/FlareX/test/input \
   --gt dataset/FlareX/test/gt \
   --mask dataset/FlareX/test/mask \
-  --output results/flareanchor_200k \
-  --model_path /path/to/net_g_200000.pth
+  --output results/flareanchor_scratch_200k \
+  --model_path checkpoints/flareanchor_scratch_200k.pth \
+  --model_type FlareAnchorNetV4
 ```
 
-The evaluation script resizes each input to \(512\times512\), runs the network, and applies the clean-head residual correction before resizing the restored result to the original resolution. It saves the restored images and computes per-image metrics, then reports their averages.
+For the supplementary teacher-guided model:
 
-Outputs are written to:
+```bash
+qsub eval_anchor_v3.qsub \
+  --input dataset/FlareX/test/input \
+  --gt dataset/FlareX/test/gt \
+  --mask dataset/FlareX/test/mask \
+  --output results/flareanchor_kd_100k \
+  --model_path checkpoints/flareanchor_kd_100k.pth \
+  --model_type FlareAnchorNetV4
+```
 
-- `results/flareanchor_200k/restored/`: restored test images.
-- `results/flareanchor_200k/metrics.csv`: per-image metrics.
-- `results/flareanchor_200k/summary.txt`: mean metrics over the test set.
+The evaluator resizes each input to \(512\times512\), runs the model, and applies the clean-head residual correction before resizing the restored result to its original resolution. It saves restored images and per-image/mean metric results under the requested output directory.
 
-The reported metrics are:
+### Metrics
 
-- **PSNR, SSIM, LPIPS:** full-image metrics.
+- **PSNR:** full-image peak signal-to-noise ratio.
+- **SSIM:** full-image structural similarity.
+- **LPIPS:** learned perceptual similarity.
 - **PSNR-Clean:** PSNR computed only on pixels outside the flare mask.
 - **SSIM-nonmask:** SSIM after zero-filling flare-masked pixels in both images. This is a project-specific measure, not the official FlareX masked-SSIM protocol.
 
 ## Results
 
-Results on the 100 real FlareX test images:
+Mean results on the 100 real FlareX test images:
 
 | Method | PSNR ↑ | SSIM ↑ | LPIPS ↓ | PSNR-Clean ↑ | SSIM-nonmask ↑ |
 |---|---:|---:|---:|---:|---:|
-| Identity | 16.467 | 0.5906 | 0.1522 | 18.593 | 0.6073 |
-| RGB-only control (5K) | 16.757 | 0.6069 | 0.1502 | 18.894 | 0.6239 |
-| **FlareAnchorNet (200K)** | **18.488** | 0.5655 | **0.1413** | **22.434** | 0.6022 |
-| Uformer (released) | 20.636 | **0.6575** | 0.1328 | 25.459 | **0.6922** |
+| Identity | 16.4673 | 0.5906 | 0.1522 | 18.5930 | 0.6073 |
+| **FlareAnchorNetV4 (200K, primary)** | **18.4878** | 0.5655 | **0.1413** | 22.4343 | 0.6022 |
+| FlareAnchorNetV4 (100K, teacher-guided) | 18.6240 | **0.5839** | 0.1417 | **22.6382** | **0.6204** |
+| Uformer (released reference) | 20.6364 | 0.6575 | 0.13275 | 25.4589 | 0.6922 |
 
-FlareAnchor improves PSNR, LPIPS, and PSNR-Clean over identity, but its full-image SSIM and SSIM-nonmask are lower. The released Uformer checkpoint performs better across the reported metrics and has approximately 20.47M parameters, compared with 0.414M for FlareAnchor (about 49.5 times as many). Since Uformer uses its own released training recipe, this is a reference comparison rather than a fully controlled training comparison.
+The teacher-guided model modestly improves PSNR, SSIM, PSNR-Clean, and SSIM-nonmask over the primary model, while LPIPS is slightly worse. It is therefore reported as a supplementary experiment; the 200K non-distilled model remains the primary result.
+
+FlareAnchorNetV4 has **413,743 parameters**, compared with **20,473,888** for the evaluated Uformer configuration—approximately **49.5 times fewer parameters**. Uformer achieves higher scores across the reported metrics; this is a reference comparison using its released checkpoint and training recipe, not a controlled comparison of training schedules.
 
 ## Repository contents
 
-- `basicsr/`: network, data, loss, model, and utility implementations.
-- `options/`: training and baseline configurations.
-- `evaluate_flareanchor.py`: evaluation on the real FlareX test set.
-- `eval_flareanchor.qsub`: BU SCC evaluation job.
+- `basicsr/archs/`: network architectures.
+- `basicsr/models/`: training model implementations, including the teacher-guided model.
+- `basicsr/data/` and `basicsr/losses/`: data and loss implementations.
+- `options/random_dataloader/`: training configurations.
+- `train_anchor_v9_*.qsub`: SCC training job scripts.
+- `eval_anchor_v3.qsub` and `test_evaluate_anchor_v3.py`: evaluation entry point and implementation.
+- `measure_model_cost.py` and `model_cost_comparison.csv`: model-size comparison.
+- `checkpoints/`: the two released final checkpoints.
 - `UPSTREAM_README.md`: original upstream documentation.
 
-Datasets, checkpoints, training logs, and generated experiment outputs are excluded from Git.
+Datasets, intermediate checkpoints, training logs, and generated experiment outputs are not included.
 
 ## Upstream attribution and license
 
-This repository is based on the [FlareX implementation](https://github.com/qulishen/FlareX) and retains its original attribution and licensing notices.
+This repository is based on the [FlareX implementation](https://github.com/qulishen/FlareX), with its original attribution and licensing notices retained.
 
 **FlareX paper:** *FlareX: A Physics-Informed Dataset for Lens Flare Removal via 2D Synthesis and 3D Rendering.*
 
