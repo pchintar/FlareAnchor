@@ -11,6 +11,7 @@ from torchvision.utils import save_image
 from skimage.metrics import peak_signal_noise_ratio, structural_similarity
 
 from basicsr.archs.flareanchor_v4_arch import FlareAnchorNetV4
+from basicsr.utils.flare_util import blend_light_source
 
 
 IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff"}
@@ -118,16 +119,24 @@ def main():
 
         original = to_tensor(input_array).unsqueeze(0).to(device)
         small = resize_512(original)
-        clean_flare = model(small)
-        if clean_flare.shape[1] != 6:
-            raise RuntimeError(
-                f"Expected six output channels, received {clean_flare.shape[1]}"
-            )
+        _, _, height, width = small.shape
+        side = int(np.ceil(max(height, width) / 16) * 16)
+        padded = torch.zeros((1, 3, side, side), device=device, dtype=small.dtype)
+        valid = torch.zeros((1, 1, side, side), device=device, dtype=small.dtype)
+        top, left = (side - height) // 2, (side - width) // 2
+        padded[:, :, top:top + height, left:left + width] = small
+        valid[:, :, top:top + height, left:left + width] = 1
 
-        clean_prediction = clean_flare[:, :3]
+        prediction = model(padded)
+        if prediction.shape[1] != 6:
+            raise RuntimeError(
+                f"Expected six output channels, received {prediction.shape[1]}"
+            )
+        prediction = prediction[valid.bool()].reshape(1, 6, height, width)
+        clean_prediction = prediction[:, :3]
         resize_original = T.Resize(original.shape[-2:], antialias=True)
-        residual = resize_original(small - clean_prediction)
-        restored = (original - residual).clamp(0, 1)
+        restored = original - resize_original(small - clean_prediction)
+        restored = blend_light_source(original, restored, threshold=0.97).clamp(0, 1)
 
         restored_path = restored_dir / f"{index:05d}.png"
         save_image(restored, restored_path)
